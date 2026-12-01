@@ -33,7 +33,7 @@ SELECT public.admin_update_question_with_answer(
 RESET ROLE;
 
 -- Verify committed operations as the database owner, not as an authenticated API user.
-DO $
+DO $$
 DECLARE
   v_question_id uuid := current_setting('audit.created_question_id')::uuid;
 BEGIN
