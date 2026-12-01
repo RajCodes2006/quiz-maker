@@ -756,7 +756,7 @@ grant execute on function public.purge_quiz_sessions() to service_role;
 CREATE OR REPLACE FUNCTION private.normalize_question_prompt(p_prompt text)
 RETURNS text LANGUAGE sql IMMUTABLE SET search_path = ''
 AS $$
- SELECT pg_catalog.lower(pg_catalog.regexp_replace(pg_catalog.btrim(pg_catalog.normalize(p_prompt,NFKC)),'[[:space:][:punct:]]+',' ','g'));
+ SELECT pg_catalog.lower(pg_catalog.regexp_replace(pg_catalog.btrim(normalize(p_prompt, NFKC)),'[[:space:][:punct:]]+',' ','g'));
 $$;
 REVOKE ALL ON FUNCTION private.normalize_question_prompt(text) FROM PUBLIC,anon,authenticated;
 
