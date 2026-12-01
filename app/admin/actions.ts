@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { enforceRateLimits, getTrustedClientIp } from "@/lib/rate-limit";
 import { parseCsv } from "@/lib/csv";
 import { slugifySubjectName } from "@/lib/slug";
+import { isAdminRole } from "@/lib/authorization";
 
 async function requireAdminClient() {
   const supabase = await createClient();
@@ -21,7 +22,7 @@ async function requireAdminClient() {
     .eq("id", user.id)
     .single();
 
-  if (profile?.role !== "admin") redirect("/dashboard");
+  if (!isAdminRole(profile?.role)) redirect("/dashboard");
   return { supabase, user };
 }
 

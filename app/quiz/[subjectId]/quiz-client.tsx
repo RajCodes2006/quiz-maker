@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { isSessionExpired } from "@/lib/quiz-session";
 
 type OptionKey = "A" | "B" | "C" | "D";
 type QuizQuestion = { id: string; question_text: string; options: { token: string; label: OptionKey; text: string }[] };
@@ -40,7 +41,7 @@ export default function QuizClient({ userId, subjectId, subjectName, availableQu
         const saved = JSON.parse(raw) as SavedQuiz;
         const valid = saved.userId === userId && saved.subjectId === subjectId &&
           typeof saved.sessionId === "string" && Number.isFinite(saved.expiresAt) &&
-          saved.expiresAt > Date.now() && Array.isArray(saved.questions) &&
+          !isSessionExpired(saved.expiresAt) && Array.isArray(saved.questions) &&
           saved.questions.length > 0 && saved.questions.every((question) =>
             typeof question.id === "string" && Array.isArray(question.options) &&
             question.options.length === 4 && question.options.every((option) =>
@@ -105,7 +106,7 @@ export default function QuizClient({ userId, subjectId, subjectName, availableQu
         return;
       }
       const expiry = result.expiresAt ? Date.parse(result.expiresAt) : Date.now() + 2 * 60 * 60 * 1000;
-      if (!Number.isFinite(expiry) || expiry <= Date.now()) { setError("The quiz session has expired. Please start again."); return; }
+      if (isSessionExpired(expiry)) { setError("The quiz session has expired. Please start again."); return; }
       setSessionId(result.sessionId); setExpiresAt(expiry);
       setQuizQuestions(result.questions as QuizQuestion[]); setCurrent(0); setAnswers({});
       setQuestionCount(returnedCount); setNow(Date.now()); setQuizStarted(true);

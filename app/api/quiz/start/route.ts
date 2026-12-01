@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/env";
 import { enforceRateLimits, getTrustedClientIp } from "@/lib/rate-limit";
 import { HttpRequestError, isSameOriginRequest, readJsonRequest } from "@/lib/http";
+import { mapQuizStartError } from "@/lib/quiz-api-errors";
 
 const QUESTION_COUNTS = [10, 20, 40, 80] as const;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -71,12 +72,8 @@ export async function POST(request: Request) {
     });
     if (error) {
       console.error("Quiz session creation failed:", { code: error.code, message: error.message });
-      if (error.code === "42501") return NextResponse.json({ error: "You are not authorized to start this quiz." }, { status: 403 });
-      if (error.code === "22023") return NextResponse.json({ error: "Choose a valid subject and quiz length." }, { status: 400 });
-      if (/limit reached|wait before starting/i.test(error.message)) return NextResponse.json({ error: "Quiz start limit reached. Please wait before trying again." }, { status: 429 });
-      if (/not enough published questions/i.test(error.message)) return NextResponse.json({ error: "There are not enough eligible questions for this quiz length." }, { status: 409 });
-      if (/subject is inactive or unavailable/i.test(error.message)) return NextResponse.json({ error: "This subject is currently unavailable." }, { status: 404 });
-      return NextResponse.json({ error: "Could not create this quiz. Please retry." }, { status: 500 });
+      const mapped = mapQuizStartError(error);
+      return NextResponse.json({ error: mapped.message }, { status: mapped.status });
     }
     if (!data || typeof data !== "object" || !("sessionId" in data) || !("questions" in data)) {
       console.error("Quiz session RPC returned an invalid payload.");

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import LocalDate from "@/components/local-date";
+import { sortQuestionReview } from "@/lib/quiz-session";
 
 type Props = { params: Promise<{ attemptId: string }> };
 type ReviewRow = {
@@ -28,7 +29,7 @@ export default async function ResultPage({ params }: Props) {
     supabase.from("quiz_responses").select("question_id").eq("attempt_id", attempt.id),
     supabase.rpc("get_quiz_attempt_review", { p_attempt_id: attempt.id })
   ]);
-  const reviewRows = (reviewResult.data ?? []) as ReviewRow[];
+  const reviewRows = sortQuestionReview((reviewResult.data ?? []) as ReviewRow[]);
   const resultsUnavailable = Boolean(responsesResult.error || reviewResult.error);
   const percentage = attempt.total_questions > 0
     ? Math.round((attempt.correct_count / attempt.total_questions) * 100) : 0;

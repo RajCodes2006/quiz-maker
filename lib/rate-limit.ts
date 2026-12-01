@@ -1,7 +1,8 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { isIP } from "node:net";
+import { getTrustedClientIp } from "@/lib/client-ip";
+export { getTrustedClientIp } from "@/lib/client-ip";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -12,19 +13,6 @@ export type RateLimitRule = {
   windowSeconds: number;
 };
 
-type HeaderReader = Pick<Headers, "get">;
-
-/** Vercel overwrites x-forwarded-for with the connecting client IP. */
-export function getTrustedClientIp(source: HeaderReader): string | null {
-  const forwarded = source.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const realIp = source.get("x-real-ip")?.trim();
-
-  for (const candidate of [forwarded, realIp]) {
-    if (candidate && isIP(candidate) !== 0) return candidate;
-  }
-
-  return null;
-}
 
 function bucketKey(namespace: string, identifier: string): string {
   const digest = createHash("sha256")
