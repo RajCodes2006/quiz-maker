@@ -1,5 +1,5 @@
 -- Audit phase 1: secure bootstrap parity, scoped reads, response order and cleanup.
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint
@@ -10,7 +10,7 @@ BEGIN
       ADD CONSTRAINT profiles_full_name_length_check CHECK (char_length(full_name) <= 120) NOT VALID;
   END IF;
 END;
-$;
+$$;
 ALTER TABLE public.profiles VALIDATE CONSTRAINT profiles_full_name_length_check;
 ALTER TABLE public.quiz_responses
   ADD COLUMN IF NOT EXISTS question_index integer NOT NULL DEFAULT 0 CHECK (question_index >= 0);

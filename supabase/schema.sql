@@ -10,7 +10,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint
@@ -21,7 +21,7 @@ BEGIN
       ADD CONSTRAINT profiles_full_name_length_check CHECK (char_length(full_name) <= 120);
   END IF;
 END;
-$;
+$$;
 
 create table if not exists public.subjects (
   id uuid primary key default gen_random_uuid(),
