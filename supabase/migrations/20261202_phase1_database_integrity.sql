@@ -283,6 +283,7 @@ declare
   v_questions jsonb;
   v_answer_tokens jsonb;
   v_option_labels jsonb;
+  v_expires_at timestamptz;
 begin
   if pg_catalog.random() < 0.02 then
     perform public.purge_quiz_sessions();
@@ -406,10 +407,11 @@ begin
     p_user_id, p_subject_id, v_question_ids, p_question_count,
     v_answer_tokens, v_option_labels, pg_catalog.now() + interval '2 hours'
   )
-  returning id into v_session_id;
+  returning id, expires_at into v_session_id, v_expires_at;
 
   return pg_catalog.jsonb_build_object(
     'sessionId', v_session_id,
+    'expiresAt', v_expires_at,
     'questions', v_questions
   );
 end;

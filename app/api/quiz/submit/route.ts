@@ -107,10 +107,13 @@ export async function POST(request: Request) {
         message: error.message
       });
 
-      const message = /already been submitted|expired|not found|answer every question|selected options are invalid/i.test(error.message)
-        ? error.message
-        : "This quiz could not be submitted. Start a new quiz and try again.";
-      return NextResponse.json({ error: message }, { status: 400 });
+      if (error.code === "22023") return NextResponse.json({ error: error.message }, { status: 400 });
+      if (error.code === "42501") return NextResponse.json({ error: "You are not authorized to submit this quiz." }, { status: 403 });
+      if (/quiz session was not found/i.test(error.message)) return NextResponse.json({ error: "Quiz session not found. Start a new quiz." }, { status: 404 });
+      if (/expired/i.test(error.message)) return NextResponse.json({ error: "This quiz session expired. Start a new quiz." }, { status: 410 });
+      if (/already been submitted/i.test(error.message)) return NextResponse.json({ error: "This quiz has already been submitted." }, { status: 409 });
+      if (/answer every question|selected options are invalid/i.test(error.message)) return NextResponse.json({ error: "Answer every question using one of its displayed options." }, { status: 400 });
+      return NextResponse.json({ error: "This quiz could not be submitted. Please retry." }, { status: 500 });
     }
 
     if (!data || typeof data !== "object" || !("attemptId" in data)) {

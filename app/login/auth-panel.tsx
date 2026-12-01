@@ -155,6 +155,9 @@ export default function AuthPanel({ configured, initialMode, error, message }: P
               </button>
             </div>
           </div>
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <Link href="/forgot-password" className="muted">Forgot password?</Link>
+          </div>
           <button className="button auth-submit" type="submit" disabled={!configured}>
             Sign in <span aria-hidden="true">→</span>
           </button>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import LocalDate from "@/components/local-date";
 
 type Props = { params: Promise<{ attemptId: string }> };
 type ReviewRow = {
@@ -47,7 +48,7 @@ export default async function ResultPage({ params }: Props) {
           <div className="metric"><strong>{attempt.total_questions - attempt.correct_count}</strong><span>Incorrect</span></div>
           <div className="metric"><strong>{attempt.total_questions}</strong><span>Total questions</span></div>
         </div>
-        <p className="muted">Completed {new Date(attempt.completed_at).toLocaleString()}</p>
+        <p className="muted">Completed <LocalDate value={attempt.completed_at} /></p>
         <div className="question-results">
           <div className="question-results-heading">
             <h2>Question results</h2>

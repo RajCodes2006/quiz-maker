@@ -7,7 +7,7 @@ type Props = { params: Promise<{ subjectId: string }> };
 
 export default async function QuizPage({ params }: Props) {
   const { subjectId } = await params;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
 
   // Load independent data in parallel to avoid serial database round trips.
   const [subjectResult, questionCountResult] = await Promise.all([
@@ -61,6 +61,7 @@ export default async function QuizPage({ params }: Props) {
         <span>{subject.name}</span>
       </div>
       <QuizClient
+        userId={user.id}
         subjectId={subject.id}
         subjectName={subject.name}
         availableQuestionCount={availableQuestionCount}

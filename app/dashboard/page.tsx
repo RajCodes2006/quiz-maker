@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
+import LocalDate from "@/components/local-date";
 
 export default async function DashboardPage() {
   const { user, profile, supabase } = await requireUser();
@@ -75,7 +76,7 @@ export default async function DashboardPage() {
               <thead><tr><th>Completed</th><th>Score</th><th>Result</th></tr></thead>
               <tbody>{attempts.map((attempt) => (
                 <tr key={attempt.id}>
-                  <td>{new Date(attempt.completed_at).toLocaleString()}</td>
+                  <td><LocalDate value={attempt.completed_at} /></td>
                   <td>{attempt.score} / {attempt.total_questions}</td>
                   <td><Link href={"/result/" + attempt.id}>View result →</Link></td>
                 </tr>
