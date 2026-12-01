@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!code) {
-    return loginError(request, "Google sign-in was not completed. Please try again.");
+    return loginError(request, "The sign-in or confirmation link could not be completed. Request a fresh link and try again.");
   }
 
   const supabase = await createClient();
@@ -25,13 +25,13 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     console.error("OAuth callback session exchange failed:", error.message);
-    return loginError(request, "Could not complete Google sign-in. Please try again.");
+    return loginError(request, "Could not complete authentication. Please request a fresh link and try again.");
   }
 
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return loginError(request, "Your Google session could not be verified. Please try again.");
+    return loginError(request, "Your session could not be verified. Please sign in again.");
   }
 
   const { data: profile } = await supabase
@@ -40,7 +40,9 @@ export async function GET(request: NextRequest) {
     .eq("id", user.id)
     .maybeSingle();
 
-  return NextResponse.redirect(
-    new URL(profile?.role === "admin" ? "/admin" : "/dashboard", request.url)
-  );
+  const nextPath = request.nextUrl.searchParams.get("next");
+  if (nextPath === "/reset-password") {
+    return NextResponse.redirect(new URL("/reset-password", request.url));
+  }
+  return NextResponse.redirect(new URL(profile?.role === "admin" ? "/admin" : "/dashboard", request.url));
 }

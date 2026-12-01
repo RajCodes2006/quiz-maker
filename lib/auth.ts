@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isAdminRole } from "@/lib/authorization";
 
 export async function requireUser() {
   if (!isSupabaseConfigured()) {
@@ -26,7 +27,7 @@ export async function requireUser() {
 export async function requireAdmin() {
   const context = await requireUser();
 
-  if (context.profile?.role !== "admin") {
+  if (!isAdminRole(context.profile?.role)) {
     redirect("/dashboard?error=Admin+access+required");
   }
 

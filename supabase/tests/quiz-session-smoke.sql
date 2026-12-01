@@ -106,8 +106,8 @@ begin
     perform public.submit_quiz_session(
       v_user_id,
       (v_session ->> 'sessionId')::uuid,
-      v_answers - (select v_question ->> 'id'
-                   from pg_catalog.jsonb_array_elements(v_session -> 'questions') q(v_question)
+      v_answers - (select item ->> 'id'
+                   from pg_catalog.jsonb_array_elements(v_session -> 'questions') AS question_items(item)
                    limit 1)
     );
   exception when others then
@@ -136,6 +136,16 @@ begin
 
   if v_saved_selections <> 10 then
     raise exception 'Selected option text was not saved for every answer';
+  end if;
+
+  if (select count(distinct question_index) from public.quiz_responses where attempt_id=v_attempt_id) <> 10
+     or exists(select 1 from public.quiz_responses where attempt_id=v_attempt_id and question_index<0) then
+    raise exception 'Question presentation order was not preserved';
+  end if;
+
+  if (select correct_count from public.quiz_attempts where id=v_attempt_id)
+     <> (select count(*) from public.quiz_responses where attempt_id=v_attempt_id and is_correct) then
+    raise exception 'Server-side scoring does not match saved response flags';
   end if;
 
   v_rejected := false;

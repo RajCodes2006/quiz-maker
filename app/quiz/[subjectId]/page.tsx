@@ -1,17 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
 import QuizClient from "./quiz-client";
 
 type Props = { params: Promise<{ subjectId: string }> };
 
 export default async function QuizPage({ params }: Props) {
   const { subjectId } = await params;
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
 
   // Load independent data in parallel to avoid serial database round trips.
-  const admin = createAdminClient();
   const [subjectResult, questionCountResult] = await Promise.all([
     supabase
       .from("subjects")
@@ -19,15 +17,11 @@ export default async function QuizPage({ params }: Props) {
       .eq("id", subjectId)
       .eq("is_active", true)
       .maybeSingle(),
-    admin
-      .from("questions")
-      .select("id", { count: "exact", head: true })
-      .eq("subject_id", subjectId)
-      .eq("is_published", true)
+    supabase.rpc("get_available_question_count", { p_subject_id: subjectId })
   ]);
   const subject = subjectResult.data;
   const subjectError = subjectResult.error;
-  const count = questionCountResult.count;
+  const count = questionCountResult.data;
   const questionError = questionCountResult.error;
 
   if (subjectError || !subject) notFound();
@@ -67,6 +61,7 @@ export default async function QuizPage({ params }: Props) {
         <span>{subject.name}</span>
       </div>
       <QuizClient
+        userId={user.id}
         subjectId={subject.id}
         subjectName={subject.name}
         availableQuestionCount={availableQuestionCount}

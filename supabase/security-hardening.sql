@@ -3,15 +3,31 @@
 
 -- Remove capabilities that app users and the application service account do not need.
 -- RLS does not protect TRUNCATE, so this must be controlled through SQL privileges.
-REVOKE TRUNCATE, REFERENCES, TRIGGER, MAINTAIN
+REVOKE TRUNCATE, REFERENCES, TRIGGER
 ON ALL TABLES IN SCHEMA public FROM anon, authenticated, service_role;
+
+-- MAINTAIN exists from PostgreSQL 17. Dynamic SQL avoids parse-time failures on older servers.
+DO $$
+BEGIN
+  IF current_setting('server_version_num')::integer >= 170000 THEN
+    EXECUTE 'REVOKE MAINTAIN ON ALL TABLES IN SCHEMA public FROM anon, authenticated, service_role';
+  END IF;
+END;
+$$;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public
 FROM anon, authenticated, service_role;
 
 -- Future objects created by the postgres schema owner should require explicit grants.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  REVOKE TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLES
+  REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES
   FROM anon, authenticated, service_role;
+DO $$
+BEGIN
+  IF current_setting('server_version_num')::integer >= 170000 THEN
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE MAINTAIN ON TABLES FROM anon, authenticated, service_role';
+  END IF;
+END;
+$$;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public

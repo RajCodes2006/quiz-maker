@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/env";
 import { enforceRateLimits, getTrustedClientIp } from "@/lib/rate-limit";
 import { HttpRequestError, isSameOriginRequest, readJsonRequest } from "@/lib/http";
+import { mapQuizSubmitError } from "@/lib/quiz-api-errors";
 
 type SubmitBody = {
   sessionId?: unknown;
@@ -107,10 +108,8 @@ export async function POST(request: Request) {
         message: error.message
       });
 
-      const message = /already been submitted|expired|not found|answer every question|selected options are invalid/i.test(error.message)
-        ? error.message
-        : "This quiz could not be submitted. Start a new quiz and try again.";
-      return NextResponse.json({ error: message }, { status: 400 });
+      const mapped = mapQuizSubmitError(error);
+      return NextResponse.json({ error: mapped.message }, { status: mapped.status });
     }
 
     if (!data || typeof data !== "object" || !("attemptId" in data)) {

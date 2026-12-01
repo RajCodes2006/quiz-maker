@@ -14,22 +14,17 @@ async function enforceAuthRateLimit(
   windowSeconds: number
 ) {
   const ip = getTrustedClientIp(await headers());
-  const rules = [
-    {
-      namespace: "auth:" + flow + ":email",
-      identifier: email.toLowerCase(),
-      limit: accountLimit,
-      windowSeconds
-    },
-    ...(ip
-      ? [{
-          namespace: "auth:" + flow + ":ip",
-          identifier: ip,
-          limit: ipLimit,
-          windowSeconds
-        }]
-      : [])
-  ];
+  // Never rate-limit sign-in by email alone: that enables victim lockouts.
+  // Pair the account bucket with the source IP and retain an independent IP ceiling.
+  const rules = flow === "signin"
+    ? ip ? [
+        { namespace: "auth:signin:ip-email", identifier: ip + ":" + email.toLowerCase(), limit: accountLimit, windowSeconds },
+        { namespace: "auth:signin:ip", identifier: ip, limit: ipLimit, windowSeconds }
+      ] : []
+    : [
+        { namespace: "auth:signup:email", identifier: email.toLowerCase(), limit: accountLimit, windowSeconds },
+        ...(ip ? [{ namespace: "auth:signup:ip", identifier: ip, limit: ipLimit, windowSeconds }] : [])
+      ];
 
   try {
     return await enforceRateLimits(rules);
@@ -109,6 +104,53 @@ export async function signUp(formData: FormData) {
   }
 
   redirect("/login?mode=signin&message=Account+created.+Check+your+email+if+confirmation+is+enabled.");
+}
+
+
+export async function requestPasswordReset(formData: FormData) {
+  if (!isSupabaseConfigured()) redirect("/forgot-password?error=Password+reset+is+not+configured");
+  const email = String(formData.get("email") || "").trim();
+  if (!email || email.length > 320) redirect("/forgot-password?error=Enter+a+valid+email+address");
+  const ip = getTrustedClientIp(await headers());
+  const resetRules = [
+    { namespace: "auth:password-reset:email", identifier: email.toLowerCase(), limit: 3, windowSeconds: 3600 },
+    ...(ip ? [{ namespace: "auth:password-reset:ip", identifier: ip, limit: 10, windowSeconds: 3600 }] : [])
+  ];
+  let allowed = false;
+  try { allowed = await enforceRateLimits(resetRules); }
+  catch { redirect("/forgot-password?error=Password+reset+is+temporarily+unavailable"); }
+  if (!allowed) redirect("/forgot-password?message=If+the+account+exists,+a+reset+link+will+be+sent");
+
+  const supabase = await createClient();
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: siteUrl + "/auth/callback?next=%2Freset-password"
+  });
+  redirect("/forgot-password?message=If+the+account+exists,+a+reset+link+will+be+sent");
+}
+
+export async function updatePassword(formData: FormData) {
+  if (!isSupabaseConfigured()) redirect("/login?error=Password+update+is+not+configured");
+  const password = String(formData.get("password") || "");
+  const confirmPassword = String(formData.get("confirm_password") || "");
+  if (password.length < 8 || password.length > 1024 || password !== confirmPassword) {
+    redirect("/reset-password?error=Passwords+must+match+and+contain+at+least+8+characters");
+  }
+  const supabase = await createClient();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) redirect("/login?error=Your+reset+session+is+invalid.+Request+a+new+link");
+  const ip = getTrustedClientIp(await headers());
+  const updateRules = [
+    { namespace: "auth:password-update:user", identifier: user.id, limit: 5, windowSeconds: 900 },
+    ...(ip ? [{ namespace: "auth:password-update:ip", identifier: ip, limit: 30, windowSeconds: 900 }] : [])
+  ];
+  let allowed = false;
+  try { allowed = await enforceRateLimits(updateRules); }
+  catch { redirect("/reset-password?error=Password+update+is+temporarily+unavailable"); }
+  if (!allowed) redirect("/reset-password?error=Too+many+password+updates.+Try+again+later");
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) redirect("/reset-password?error=Could+not+update+password.+Request+a+new+link");
+  redirect("/login?message=Password+updated.+Sign+in+with+your+new+password");
 }
 
 export async function signOut() {

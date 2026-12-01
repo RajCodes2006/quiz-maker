@@ -2,7 +2,8 @@ import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createQuestion, createSubject, importQuestionsCsv } from "@/app/admin/actions";
+import { createQuestion, createSubject, importQuestionsCsv, updateQuestion, deleteQuestion, updateSubject, deleteSubject } from "@/app/admin/actions";
+import ConfirmActionForm from "@/components/confirm-action-form";
 
 type Props = { searchParams: Promise<{ error?: string; message?: string }> };
 
@@ -10,17 +11,19 @@ export default async function AdminPage({ searchParams }: Props) {
   const { profile, user, supabase } = await requireAdmin();
   const params = await searchParams;
   const admin = createAdminClient();
-  const [subjectsResult, questionCountResult] = await Promise.all([
+  const [subjectsResult, questionCountResult, questionsResult] = await Promise.all([
     supabase
       .from("subjects")
       .select("id, name, description, is_active")
       .order("name"),
     admin
       .from("questions")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "exact", head: true }),
+    supabase.rpc("admin_list_questions", { p_subject_id: null, p_limit: 50, p_offset: 0 })
   ]);
   const subjects = subjectsResult.data;
   const questionCount = questionCountResult.count;
+  const questions = (questionsResult.data ?? []) as Array<{ id: string; subject_id: string; subject_name: string; question_text: string; option_a: string; option_b: string; option_c: string; option_d: string; correct_option: string; is_published: boolean }>;
 
   return (
     <main className="app-shell">
@@ -136,12 +139,37 @@ export default async function AdminPage({ searchParams }: Props) {
                 <tr key={subject.id}>
                   <td><strong>{subject.name}</strong></td>
                   <td>{subject.description || "—"}</td>
-                  <td>{subject.is_active ? "Active" : "Hidden"}</td>
+                  <td>{subject.is_active ? "Active" : "Hidden"}<details style={{ marginTop: 8 }}><summary>Edit</summary><form action={updateSubject}><input type="hidden" name="subject_id" value={subject.id}/><div className="field"><label htmlFor={"subject-name-"+subject.id}>Name</label><input id={"subject-name-"+subject.id} name="name" defaultValue={subject.name} required maxLength={160}/></div><div className="field"><label htmlFor={"subject-description-"+subject.id}>Description</label><textarea id={"subject-description-"+subject.id} name="description" defaultValue={subject.description}/></div><label className="quiz-option"><input type="checkbox" name="is_active" value="true" defaultChecked={subject.is_active}/><span>Active and visible to students</span></label><button className="button" type="submit">Save subject</button></form><ConfirmActionForm action={deleteSubject} confirmation={"Delete "+subject.name+"? This is allowed only when there is no saved quiz history."} buttonLabel="Delete subject"><input type="hidden" name="subject_id" value={subject.id}/></ConfirmActionForm></details></td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
         ) : <div className="empty-state">No subjects yet.</div>}
+      </section>
+
+      <section className="panel" style={{ marginTop: 20 }}>
+        <div className="section-heading"><h2>Manage questions</h2><span className="muted">Latest 50 questions. Unpublish to preserve saved result history.</span></div>
+        {questionsResult.error && <div className="notice notice-error" role="alert">Could not load questions.</div>}
+        {questions.map((question) => (
+          <details className="panel" key={question.id} style={{ marginTop: 12 }}>
+            <summary>{question.question_text} · {question.subject_name} · {question.is_published ? "Published" : "Unpublished"}</summary>
+            <form action={updateQuestion} style={{ marginTop: 16 }}>
+              <input type="hidden" name="question_id" value={question.id}/>
+              <div className="field"><label htmlFor={"q-text-"+question.id}>Question</label><textarea id={"q-text-"+question.id} name="question_text" defaultValue={question.question_text} required/></div>
+              <div className="form-row">
+                <div className="field"><label htmlFor={"q-a-"+question.id}>Option A</label><input id={"q-a-"+question.id} name="option_a" defaultValue={question.option_a} required/></div>
+                <div className="field"><label htmlFor={"q-b-"+question.id}>Option B</label><input id={"q-b-"+question.id} name="option_b" defaultValue={question.option_b} required/></div>
+                <div className="field"><label htmlFor={"q-c-"+question.id}>Option C</label><input id={"q-c-"+question.id} name="option_c" defaultValue={question.option_c} required/></div>
+                <div className="field"><label htmlFor={"q-d-"+question.id}>Option D</label><input id={"q-d-"+question.id} name="option_d" defaultValue={question.option_d} required/></div>
+              </div>
+              <div className="field"><label htmlFor={"q-correct-"+question.id}>Correct option</label><select id={"q-correct-"+question.id} name="correct_option" defaultValue={question.correct_option}><option>A</option><option>B</option><option>C</option><option>D</option></select></div>
+              <label className="quiz-option"><input type="checkbox" name="is_published" value="true" defaultChecked={question.is_published}/><span>Published and available to students</span></label>
+              <button className="button" type="submit">Save question and answer key</button>
+            </form>
+            <ConfirmActionForm action={deleteQuestion} confirmation="Permanently delete this question? Questions used in saved results must be unpublished." buttonLabel="Delete question"><input type="hidden" name="question_id" value={question.id}/></ConfirmActionForm>
+          </details>
+        ))}
+        {!questions.length && <div className="empty-state">No questions found.</div>}
       </section>
     </main>
   );
