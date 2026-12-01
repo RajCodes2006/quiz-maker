@@ -14,22 +14,17 @@ async function enforceAuthRateLimit(
   windowSeconds: number
 ) {
   const ip = getTrustedClientIp(await headers());
-  const rules = [
-    {
-      namespace: "auth:" + flow + ":email",
-      identifier: email.toLowerCase(),
-      limit: accountLimit,
-      windowSeconds
-    },
-    ...(ip
-      ? [{
-          namespace: "auth:" + flow + ":ip",
-          identifier: ip,
-          limit: ipLimit,
-          windowSeconds
-        }]
-      : [])
-  ];
+  // Never rate-limit sign-in by email alone: that enables victim lockouts.
+  // Pair the account bucket with the source IP and retain an independent IP ceiling.
+  const rules = flow === "signin"
+    ? ip ? [
+        { namespace: "auth:signin:ip-email", identifier: ip + ":" + email.toLowerCase(), limit: accountLimit, windowSeconds },
+        { namespace: "auth:signin:ip", identifier: ip, limit: ipLimit, windowSeconds }
+      ] : []
+    : [
+        { namespace: "auth:signup:email", identifier: email.toLowerCase(), limit: accountLimit, windowSeconds },
+        ...(ip ? [{ namespace: "auth:signup:ip", identifier: ip, limit: ipLimit, windowSeconds }] : [])
+      ];
 
   try {
     return await enforceRateLimits(rules);

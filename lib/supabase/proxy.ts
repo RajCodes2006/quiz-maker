@@ -7,18 +7,32 @@ function createSecurityHeaders(request: NextRequest) {
   const scriptSources = ["'self'", "'nonce-" + nonce + "'", "https://va.vercel-scripts.com"];
   if (process.env.NODE_ENV !== "production") scriptSources.push("'unsafe-eval'");
 
+  const supabaseOrigin = (() => {
+    const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (configuredUrl) {
+      try {
+        const parsed = new URL(configuredUrl);
+        if (parsed.protocol === "https:" && parsed.hostname.endsWith(".supabase.co")) return parsed.origin;
+      } catch {
+        // Invalid configuration is excluded from the production policy.
+      }
+    }
+    return process.env.NODE_ENV === "production" ? null : "https://*.supabase.co";
+  })();
+  const supabaseWsOrigin = supabaseOrigin?.replace(/^https:/, "wss:");
+  const supabaseSources = [supabaseOrigin, supabaseWsOrigin].filter((source): source is string => Boolean(source));
   const directives = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
-    "form-action 'self' https://*.supabase.co https://accounts.google.com",
+    "form-action 'self' " + (supabaseOrigin ?? "") + " https://accounts.google.com",
     "script-src " + scriptSources.join(" "),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com",
+    "img-src 'self' data: blob: " + (supabaseOrigin ?? "") + " https://*.googleusercontent.com",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://va.vercel-scripts.com https://vitals.vercel-insights.com",
-    "frame-src 'self' https://accounts.google.com https://*.supabase.co",
+    "connect-src 'self' " + supabaseSources.join(" ") + " https://va.vercel-scripts.com https://vitals.vercel-insights.com",
+    "frame-src 'self' https://accounts.google.com " + (supabaseOrigin ?? ""),
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     ...(process.env.NODE_ENV === "production" ? ["upgrade-insecure-requests"] : [])
