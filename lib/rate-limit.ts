@@ -42,22 +42,30 @@ export async function enforceRateLimits(rules: RateLimitRule[]): Promise<boolean
 
   const admin = createAdminClient();
 
-  for (const rule of rules) {
-    const { data, error } = await admin.rpc("consume_api_rate_limit", {
-      p_bucket_key: bucketKey(rule.namespace, rule.identifier),
-      p_limit: rule.limit,
-      p_window_seconds: rule.windowSeconds
-    });
+  const startedAt = performance.now();
+  const results = await Promise.all(
+    rules.map(async (rule) => {
+      const { data, error } = await admin.rpc("consume_api_rate_limit", {
+        p_bucket_key: bucketKey(rule.namespace, rule.identifier),
+        p_limit: rule.limit,
+        p_window_seconds: rule.windowSeconds
+      });
+      return { allowed: data === true, error };
+    })
+  );
 
-    if (error) {
-      console.error("Rate-limit service failed:", { code: error.code });
-      throw new Error("Rate limiting is unavailable.");
-    }
-
-    if (data !== true) return false;
+  const failed = results.find((result) => result.error);
+  if (failed?.error) {
+    console.error("Rate-limit service failed:", { code: failed.error.code });
+    throw new Error("Rate limiting is unavailable.");
   }
 
-  return true;
+  console.info("[rate-limit] checks completed", {
+    ruleCount: rules.length,
+    durationMs: Number((performance.now() - startedAt).toFixed(1))
+  });
+
+  return results.every((result) => result.allowed);
 }
 
 export async function getCurrentRequestIp(): Promise<string | null> {

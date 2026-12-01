@@ -10,22 +10,27 @@ export default async function QuizPage({ params }: Props) {
   const { subjectId } = await params;
   const { supabase } = await requireUser();
 
-  const { data: subject, error: subjectError } = await supabase
-    .from("subjects")
-    .select("id, name, description")
-    .eq("id", subjectId)
-    .eq("is_active", true)
-    .maybeSingle();
+  // Load independent data in parallel to avoid serial database round trips.
+  const admin = createAdminClient();
+  const [subjectResult, questionCountResult] = await Promise.all([
+    supabase
+      .from("subjects")
+      .select("id, name, description")
+      .eq("id", subjectId)
+      .eq("is_active", true)
+      .maybeSingle(),
+    admin
+      .from("questions")
+      .select("id", { count: "exact", head: true })
+      .eq("subject_id", subjectId)
+      .eq("is_published", true)
+  ]);
+  const subject = subjectResult.data;
+  const subjectError = subjectResult.error;
+  const count = questionCountResult.count;
+  const questionError = questionCountResult.error;
 
   if (subjectError || !subject) notFound();
-
-  // Count the full published pool; the server chooses the requested random subset.
-  const admin = createAdminClient();
-  const { count, error: questionError } = await admin
-    .from("questions")
-    .select("id", { count: "exact", head: true })
-    .eq("subject_id", subjectId)
-    .eq("is_published", true);
 
   if (questionError) {
     return (
