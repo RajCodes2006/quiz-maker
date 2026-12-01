@@ -33,10 +33,14 @@ SELECT public.admin_update_question_with_answer(
 RESET ROLE;
 
 -- Verify committed operations as the database owner, not as an authenticated API user.
-DO $$
+DO $
 DECLARE
   v_question_id uuid := current_setting('audit.created_question_id')::uuid;
 BEGIN
+  IF private.normalize_question_prompt('Duplicate prompt A')
+     <> private.normalize_question_prompt(' duplicate   prompt a!!! ') THEN
+    RAISE EXCEPTION 'Duplicate prompt normalization is inconsistent';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.question_answers
     WHERE question_id=v_question_id AND correct_option='C'
